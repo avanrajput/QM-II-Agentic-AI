@@ -7,6 +7,7 @@ Processes uploaded CSV datasets strictly in server memory per session.
 from __future__ import annotations
 
 import hashlib
+import html
 from typing import Any
 
 import numpy as np
@@ -38,6 +39,119 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+PALETTE = {
+    "primary": "#2563EB",
+    "primary_dark": "#1E3A8A",
+    "emerald": "#10B981",
+    "amber": "#F59E0B",
+    "coral": "#EF4444",
+    "slate": "#475569",
+    "grid": "#E2E8F0",
+    "text": "#0F172A",
+}
+MARGIN_SCALE = [PALETTE["coral"], PALETTE["amber"], PALETTE["emerald"]]
+
+
+def _inject_custom_css() -> None:
+    """Apply cohesive executive styling for cards, tabs, and header banner."""
+    st.markdown(
+        """
+        <style>
+        .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 2.5rem;
+        }
+        .hero-banner {
+            background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #2563EB 100%);
+            color: #FFFFFF;
+            padding: 1.35rem 1.75rem;
+            border-radius: 14px;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.10);
+        }
+        .hero-banner h1 {
+            color: #FFFFFF;
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin: 0 0 0.35rem 0;
+            letter-spacing: -0.01em;
+        }
+        .hero-banner p {
+            color: #DBEAFE;
+            font-size: 0.92rem;
+            margin: 0;
+        }
+        [data-testid="stMetric"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+        }
+        [data-testid="stMetricLabel"] {
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.82rem;
+        }
+        [data-testid="stMetricValue"] {
+            color: #0F172A;
+            font-weight: 700;
+        }
+        [data-baseweb="tab-list"] {
+            gap: 0.4rem;
+            border-bottom: 1px solid #E2E8F0;
+            padding-bottom: 0.25rem;
+        }
+        [data-baseweb="tab"] {
+            border-radius: 8px 8px 0 0;
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            color: #475569;
+        }
+        [aria-selected="true"][data-baseweb="tab"] {
+            color: #2563EB !important;
+            background-color: #EFF6FF;
+        }
+        .insight-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid #2563EB;
+            border-radius: 10px;
+            padding: 0.9rem 1.1rem;
+            margin-bottom: 0.7rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .insight-card strong {
+            color: #0F172A;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+        .insight-card span {
+            color: #334155;
+            font-size: 0.93rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _apply_chart_theme(fig: go.Figure, height: int = 400) -> go.Figure:
+    """Standardize Plotly layout to match the application's slate/indigo palette."""
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color=PALETTE["text"], size=12),
+        title_font=dict(color=PALETTE["text"], size=15),
+        margin=dict(l=20, r=20, t=44, b=36),
+        xaxis=dict(gridcolor=PALETTE["grid"], zerolinecolor=PALETTE["grid"]),
+        yaxis=dict(gridcolor=PALETTE["grid"], zerolinecolor=PALETTE["grid"]),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    return fig
+
 
 def _clear_dataset_state() -> None:
     """Clear all uploaded dataset, filter, and scenario keys from session_state."""
@@ -57,7 +171,15 @@ def _format_inr(value: float) -> str:
 
 
 def _render_upload_landing() -> None:
-    st.title("📊 E-Commerce Profitability Decision-Support Studio")
+    st.markdown(
+        """
+        <div class="hero-banner">
+            <h1>E-Commerce Profitability Decision-Support Studio</h1>
+            <p>Diagnose unit economics, uncover margin drains, and simulate operational interventions.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     st.warning(
         "**Privacy Notice:** This is a public classroom application. Do **not** upload confidential, "
         "proprietary, or personal customer data. Uploaded files are processed strictly in server memory "
@@ -238,10 +360,14 @@ def _render_overview_tab(df: pd.DataFrame, kpis: dict[str, float]) -> None:
                     -kpis["return_handling_cost"],
                     kpis["contribution_profit"],
                 ],
-                connector={"line": {"color": "rgba(120,120,120,0.5)"}},
+                connector={"line": {"color": "rgba(100,116,139,0.45)"}},
+                increasing={"marker": {"color": PALETTE["emerald"]}},
+                decreasing={"marker": {"color": PALETTE["coral"]}},
+                totals={"marker": {"color": PALETTE["primary"]}},
             )
         )
-        waterfall.update_layout(height=400, margin=dict(l=20, r=20, t=30, b=40), yaxis_title="INR")
+        waterfall.update_layout(yaxis_title="INR")
+        _apply_chart_theme(waterfall, height=400)
         st.plotly_chart(waterfall, use_container_width=True)
 
     with col_right:
@@ -253,7 +379,13 @@ def _render_overview_tab(df: pd.DataFrame, kpis: dict[str, float]) -> None:
         )
         fig_daily = go.Figure()
         fig_daily.add_trace(
-            go.Scatter(x=daily["Order_Date"], y=daily["Net_Sales"], name="Net Sales (INR)", mode="lines+markers")
+            go.Scatter(
+                x=daily["Order_Date"],
+                y=daily["Net_Sales"],
+                name="Net Sales (INR)",
+                mode="lines+markers",
+                line=dict(color=PALETTE["primary"], width=2.5),
+            )
         )
         fig_daily.add_trace(
             go.Scatter(
@@ -261,9 +393,11 @@ def _render_overview_tab(df: pd.DataFrame, kpis: dict[str, float]) -> None:
                 y=daily["Profit"],
                 name="Contribution Profit (INR)",
                 mode="lines+markers",
+                line=dict(color=PALETTE["emerald"], width=2.5),
             )
         )
-        fig_daily.update_layout(height=400, margin=dict(l=20, r=20, t=30, b=40), yaxis_title="INR")
+        fig_daily.update_layout(yaxis_title="INR")
+        _apply_chart_theme(fig_daily, height=400)
         st.plotly_chart(fig_daily, use_container_width=True)
 
     st.markdown("---")
@@ -273,9 +407,15 @@ def _render_overview_tab(df: pd.DataFrame, kpis: dict[str, float]) -> None:
         st.info("No insights available for the current selection.")
     else:
         for item in insights:
-            with st.container(border=True):
-                st.markdown(f"**{item['title']}**")
-                st.write(item["detail"])
+            st.markdown(
+                f"""
+                <div class="insight-card">
+                    <strong>{html.escape(item['title'])}</strong>
+                    <span>{html.escape(item['detail'])}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 
 def _render_drivers_tab(df: pd.DataFrame) -> None:
@@ -296,11 +436,11 @@ def _render_drivers_tab(df: pd.DataFrame) -> None:
             y=dim,
             orientation="h",
             color="Profit_Margin_Net_Pct",
-            color_continuous_scale="RdYlGn",
+            color_continuous_scale=MARGIN_SCALE,
             title=f"Contribution Profit by {dim} (colored by Net Margin %)",
             labels={"Contribution_Profit_INR": "Contribution Profit (INR)", "Profit_Margin_Net_Pct": "Net Margin %"},
         )
-        fig_profit.update_layout(height=420)
+        _apply_chart_theme(fig_profit, height=420)
         st.plotly_chart(fig_profit, use_container_width=True)
 
     with c2:
@@ -311,7 +451,7 @@ def _render_drivers_tab(df: pd.DataFrame) -> None:
             size="Net_Sales_INR",
             color="Profit_Margin_Net_Pct",
             hover_name=dim,
-            color_continuous_scale="RdYlGn",
+            color_continuous_scale=MARGIN_SCALE,
             title=f"Discount % vs Return Rate % by {dim} (bubble size = Net Sales)",
             labels={
                 "Avg_Discount_Pct": "Average Discount (%)",
@@ -319,7 +459,7 @@ def _render_drivers_tab(df: pd.DataFrame) -> None:
                 "Profit_Margin_Net_Pct": "Net Margin %",
             },
         )
-        fig_ret.update_layout(height=420)
+        _apply_chart_theme(fig_ret, height=420)
         st.plotly_chart(fig_ret, use_container_width=True)
 
     st.dataframe(
@@ -369,9 +509,10 @@ def _render_drivers_tab(df: pd.DataFrame) -> None:
                 x="Return_Reason",
                 y="Returned_Orders",
                 color="Profit_Impact",
-                color_continuous_scale="Reds_r",
+                color_continuous_scale=[PALETTE["coral"], PALETTE["amber"]],
                 title="Returned Orders by Reason",
             )
+            _apply_chart_theme(fig_rr, height=380)
             st.plotly_chart(fig_rr, use_container_width=True)
 
     with d2:
@@ -383,8 +524,10 @@ def _render_drivers_tab(df: pd.DataFrame) -> None:
             x="Delivery_Status",
             y=["Return_Rate_Pct", "Profit_Margin_Net_Pct"],
             barmode="group",
+            color_discrete_sequence=[PALETTE["coral"], PALETTE["primary"]],
             title="On-Time vs Late Delivery: Return Rate & Net Margin (%)",
         )
+        _apply_chart_theme(fig_sla, height=380)
         st.plotly_chart(fig_sla, use_container_width=True)
 
 
@@ -701,10 +844,17 @@ def _render_action_plan_tab(df: pd.DataFrame) -> None:
         y="Intervention",
         color="Lever",
         orientation="h",
+        color_discrete_sequence=[
+            PALETTE["primary"],
+            PALETTE["emerald"],
+            PALETTE["amber"],
+            PALETTE["slate"],
+            PALETTE["coral"],
+        ],
         title="Estimated Profit Uplift by Intervention (INR)",
         labels={"Estimated_Profit_Gain_INR": "Estimated Profit Gain (INR)"},
     )
-    fig_rank.update_layout(height=380)
+    _apply_chart_theme(fig_rank, height=380)
     st.plotly_chart(fig_rank, use_container_width=True)
 
     st.dataframe(
@@ -721,6 +871,7 @@ def _render_action_plan_tab(df: pd.DataFrame) -> None:
 
 
 def main() -> None:
+    _inject_custom_css()
     df_raw = _render_sidebar_upload()
     if df_raw is None:
         _render_upload_landing()
@@ -731,10 +882,14 @@ def main() -> None:
 
     filtered_df = _apply_filters(df_raw)
 
-    st.title("📊 E-Commerce Profitability Decision Support")
-    st.caption(
-        f"Active dataset: **{file_name}** | Showing **{len(filtered_df):,}** of **{len(df_raw):,}** orders "
-        f"| In-memory session analysis (do not upload confidential data)"
+    st.markdown(
+        f"""
+        <div class="hero-banner">
+            <h1>E-Commerce Profitability Decision Support</h1>
+            <p>Active dataset: <strong>{html.escape(file_name)}</strong> &nbsp;|&nbsp; Showing <strong>{len(filtered_df):,}</strong> of <strong>{len(df_raw):,}</strong> orders &nbsp;|&nbsp; In-memory session analysis</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     if filtered_df.empty:
